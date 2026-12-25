@@ -35,6 +35,19 @@ if IS_WINDOWS:
     _user32.GetSystemMetrics.restype = ctypes.c_int
     _user32.AllowSetForegroundWindow.argtypes = [wintypes.DWORD]
     _user32.AllowSetForegroundWindow.restype = wintypes.BOOL
+    class _MONITORINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                    ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+    _user32.GetForegroundWindow.restype = wintypes.HWND
+    _user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    _user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    _user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+    _user32.MonitorFromWindow.restype = wintypes.HMONITOR
+    _user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(_MONITORINFO)]
+    _user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    _user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+    _user32.GetWindowLongW.restype = ctypes.c_long
     _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     _kernel32.GetCurrentProcess.restype = wintypes.HANDLE
     _kernel32.SetProcessWorkingSetSizeEx.argtypes = [wintypes.HANDLE, ctypes.c_size_t,
@@ -53,6 +66,53 @@ def primary_button_vk() -> int:
     if IS_WINDOWS and _user32.GetSystemMetrics(SM_SWAPBUTTON):
         return VK_RBUTTON
     return VK_LBUTTON
+
+
+WS_CAPTION = 0x00C00000
+# Explorer's own windows: dragging a file out of a full-screen Explorer (F11) is what Satsuma is for.
+SHELL_CLASSES = {"Progman", "WorkerW", "CabinetWClass", "Shell_TrayWnd", "XamlExplorerHostIslandWindow"}
+
+
+def covers_screen(window, screen, style: int, kind: str) -> bool:
+    """Is a window like this a full-screen game or video? `window` and `screen` are (l, t, r, b).
+
+    A maximised window can cover the whole screen too (when the taskbar hides itself), but it still
+    has a title bar in its style; full-screen ones drop it."""
+    covers = (window[0] <= screen[0] and window[1] <= screen[1]
+              and window[2] >= screen[2] and window[3] >= screen[3])
+    return covers and (style & WS_CAPTION) != WS_CAPTION and kind not in SHELL_CLASSES
+
+
+def is_fullscreen(hwnd) -> bool:
+    """Does this window fill its whole monitor the way a game or a full-screen video does?"""
+    rect = wintypes.RECT()
+    info = _MONITORINFO()
+    info.cbSize = ctypes.sizeof(info)
+    if not _user32.GetWindowRect(hwnd, ctypes.byref(rect)) or not _user32.GetMonitorInfoW(
+            _user32.MonitorFromWindow(hwnd, 2), ctypes.byref(info)):          # 2: the nearest one
+        return False
+    name = ctypes.create_unicode_buffer(128)
+    _user32.GetClassNameW(hwnd, name, 128)
+    area = info.rcMonitor
+    return covers_screen((rect.left, rect.top, rect.right, rect.bottom),
+                         (area.left, area.top, area.right, area.bottom),
+                         _user32.GetWindowLongW(hwnd, -16) & 0xFFFFFFFF, name.value)         # GWL_STYLE
+
+
+def fullscreen_app_in_front() -> bool:
+    """True while another app fills the whole screen and is the one being used."""
+    if not IS_WINDOWS:
+        return False
+    try:
+        hwnd = _user32.GetForegroundWindow()
+        if not hwnd:
+            return False
+        pid = wintypes.DWORD()
+        _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        return pid.value != os.getpid() and is_fullscreen(hwnd)
+    except Exception as exc:
+        log.debug("full-screen check failed: %s", exc)
+        return False
 
 
 def allow_foreground_for_others() -> None:

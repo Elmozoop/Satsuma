@@ -95,6 +95,8 @@ DOCUMENTS = {
 
 
 def description(action: Action) -> str:
+    if action.id.startswith("fav-"):
+        return f"Your favourite, in one go: {action.caption}."
     if action.id in DESCRIPTIONS:
         return DESCRIPTIONS[action.id]
     if action.id.startswith("doc-"):
@@ -115,6 +117,8 @@ def destination() -> str:
 def explain(action: Action) -> tuple[str, str, str]:
     """(title, what it does, where the result goes) for the bubble."""
     title = action.label if not action.caption else f"{action.label} · {action.caption}"
+    if action.id.startswith("fav-"):
+        title = f"★ {action.label}"       # the steps are in the description
     if action.id == "any-rename":
         return title, description(action), "Renames the files themselves. Undo puts the old names back."
     return title, description(action), f"{destination()} Your original isn't changed."

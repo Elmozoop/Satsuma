@@ -93,6 +93,18 @@ def progress_scope(callback):
         _local.callback = previous
 
 
+def current_progress():
+    """The callback this thread reports to, or None."""
+    return getattr(_local, "callback", None)
+
+
+def check_cancelled() -> None:
+    """Stop here if the user cancelled the job running on this thread."""
+    token: CancelToken | None = getattr(_local, "token", None)
+    if token:
+        token.check()
+
+
 def terminate_all() -> None:
     """Kill any ffmpeg still running (used when the app quits)."""
     with _running_lock:

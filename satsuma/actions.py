@@ -262,6 +262,24 @@ MIXED_PDF = Action("mix-pdf", "PDF", "merge all", "convert",
                    _all(lambda ps, _params: pdfs.merge(ps) if len(ps) > 1 else images.to_pdf(ps)), icon="merge")
 
 
+def _all_candidates(category: str) -> list[Action]:
+    """Every action for one kind of file, before any file is known (favourites are built from these)."""
+    build = {ft.IMAGE: _image_actions, ft.VIDEO: _video_actions, ft.AUDIO: _audio_actions,
+             ft.PDF: _pdf_actions}.get(category)
+    return build() if build else []
+
+
+def _favourites(category: str, paths: list[Path]) -> list[Action]:
+    from . import favourites
+
+    if any(p.is_dir() for p in paths):
+        return []
+    found = favourites.actions(category)
+    if found and category == ft.PDF and any(pdfs.is_encrypted(p) for p in paths):
+        return []                           # a locked PDF can only be unlocked
+    return found
+
+
 def actions_for(paths, customise: bool = True) -> list[Action]:
     paths = [Path(p) for p in paths]
     category = ft.category_for(paths)
@@ -295,7 +313,7 @@ def actions_for(paths, customise: bool = True) -> list[Action]:
         visible.append(ZIP)
     if len(paths) >= RENAME.min_files:
         visible.append(RENAME)
-    return customised(category, visible) if customise else visible
+    return _favourites(category, paths) + customised(category, visible) if customise else visible
 
 
 # ----------------------------------------------------------------------------- customisation

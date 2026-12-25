@@ -87,6 +87,25 @@ def run(report: Path | None = None) -> int:
     check("glass blur", glass_blur)
     check("tour builds", tour)
 
+    def favourite() -> str:
+        from PIL import Image
+
+        from . import favourites
+        from .ui.favourite_dialog import FavouriteDialog
+
+        source = work / "holiday.png"
+        Image.new("RGB", (900, 600), (255, 138, 31)).save(source)
+        dialog = FavouriteDialog()                          # its example: resize, JPG, clean
+        dialog.name.setText("Share")
+        dialog.steps[0].value.setValue(300)
+        entry = favourites.clean(dialog.draft())            # checked, never saved to the settings
+        dialog.deleteLater()
+        out = favourites.as_action(entry).run([source], {}, lambda _f, _m: None)[0]
+        with Image.open(out) as image:
+            return _need(image.size == (300, 200) and out.name == "holiday-Share.jpg", out.name)
+
+    check("favourite: three steps, one file", favourite)
+
     def explorer_access() -> str:
         from PySide6.QtAxContainer import QAxObject
 

@@ -509,6 +509,8 @@ class Satsuma(QObject):
         if self.menu.isVisible() and self.menu.mode in ("click", "pinned"):
             self.menu.dismiss()                     # pressing it again closes the ring
             return
+        if settings.get("quiet_fullscreen") and winutil.fullscreen_app_in_front():
+            return                                  # a game or video: don't pop up over it
         paths = selected_files(foreground_window())
         if paths:
             self.menu.open_for(paths, QCursor.pos())

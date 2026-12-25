@@ -23,6 +23,12 @@ def qapp():
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication([])
+    if sys.platform == "win32":
+        # Qt's real Windows platform starts OLE, the offscreen one used here doesn't; reading
+        # Explorer's selection needs it.
+        import ctypes
+
+        ctypes.windll.ole32.OleInitialize(None)
     app.setQuitOnLastWindowClosed(False)
     return app
 
@@ -60,4 +66,13 @@ def _never_ping_the_real_counter(monkeypatch):
 
     monkeypatch.setattr(config, "STATS_URL", "")
     monkeypatch.setattr(telemetry, "STATS_URL", "")
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _nothing_full_screen(monkeypatch):
+    """What happens to be on the developer's screen must not change the results."""
+    from satsuma import winutil
+
+    monkeypatch.setattr(winutil, "fullscreen_app_in_front", lambda: False)
     yield

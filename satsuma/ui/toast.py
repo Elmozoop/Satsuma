@@ -17,7 +17,7 @@ from .anim import FrameClock, Spring
 from .icons import draw_icon
 from .theme import palette, ui_font
 
-CARD_W = 340
+CARD_W = 372
 CARD_H = 74
 MARGIN = 14
 SHADOW = 12
@@ -55,6 +55,7 @@ class Card:
         self.id = job_id
         self.title = title
         self.subtitle = subtitle
+        self.copied = False      # its files are on the clipboard
         self.message = "Starting…"
         self.fraction = 0.0
         self.state = "running"   # running | cancelling | done | failed | cancelled | undone
@@ -258,6 +259,21 @@ class Toasts(QWidget):
         card = self._draggable(event.position()) if event.button() == Qt.LeftButton else None
         self._drag_from = (event.position(), card) if card else None
 
+    def _copy(self, card: Card) -> None:
+        """Put the result's files on the clipboard, as copying them in Explorer would."""
+        files = [o for o in card.outputs if o.exists()]
+        if not files:
+            card.message = "The file isn't there any more"
+            self.update()
+            return
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(f)) for f in files])
+        QGuiApplication.clipboard().setMimeData(mime)
+        for other in self.cards:
+            other.copied = other is card              # the clipboard holds one thing at a time
+        card.expire_ms = max(card.expire_ms, 8000)
+        self.update()
+
     def _start_drag(self, card: Card) -> None:
         files = [o for o in card.outputs if o.exists()]
         mime = QMimeData()
@@ -309,6 +325,8 @@ class Toasts(QWidget):
                     open_file(card.outputs[0])
                 elif name == "reveal" and card.outputs:
                     reveal(card.outputs[0])
+                elif name == "copy" and card.outputs:
+                    self._copy(card)
                 elif name == "report" and card.state == "failed":
                     self.report_requested.emit(card.title, card.message)
                 return
@@ -396,6 +414,7 @@ class Toasts(QWidget):
             labels = [("open", "Open"), ("reveal", "Show in folder")]
             if card.outputs[0].is_dir():
                 labels = [("open", "Open folder")]
+            labels.append(("copy", "Copied" if card.copied else "Copy"))
             for name, text in labels:
                 x = self._button(painter, card, name, text, x, bottom, pal) + 6
             self._button(painter, card, "undo", "Undo", rect.right() - 14, bottom, pal, right=True)

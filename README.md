@@ -86,7 +86,7 @@ highlights, with a link to the full release notes. Your settings stay as they we
 
 - **While a job runs:** progress, and **Cancel**. A stopped video leaves no half-written file.
 - **When it's done:** a preview, how much smaller (or bigger) the file got, **Open**,
-  **Show in folder** and **Undo** (sends the new file to the Recycle Bin).
+  **Show in folder**, **Copy** (then paste it into WhatsApp, an email or a folder) and **Undo** (sends the new file to the Recycle Bin).
 - **Drag a finished card** straight into WhatsApp, Discord, an email or a folder to share the result.
 - The 🍊 in the tray shows a progress ring while anything runs, and a tick when it's all done.
 
@@ -129,6 +129,13 @@ Lock and Speed ask too.
 
 ![a prompt](docs/prompt.png)
 
+### Favourites: several steps, one wedge
+
+Often shrink a photo, turn it into a JPG and remove its location before sharing it? Save that as a
+**favourite** in **Settings → Favourites** and it becomes a single wedge with a ★ on the Convert ring.
+Images and PDFs can have favourites of up to five steps. Only the finished file is saved
+(`photo.png` → `photo-WhatsApp.jpg`), and one Undo removes it.
+
 ### What each kind of file needs
 
 | Files | Needs |
@@ -151,7 +158,8 @@ behind them. **Solid** keeps them plain. Switch in **Appearance → Style**.
 |---|---|
 | **Appearance** | Style, theme, accent colour, how see-through the ring is, size, wedges per ring, which ring opens first, animation speed and bounce, what the centre shows, icons, colours by file type, the info panel. All with a live preview you can hover and click. |
 | **Ring actions** | For each kind of file, **click a wedge in the preview** to swap in another action or take it off the ring. Or tick and drag in the list. |
-| **Trigger** | The key to hold (Shift, Ctrl or Alt), *only for real file drags*, the keyboard shortcut (Ctrl+Shift+Space, Ctrl+Alt+Space or off), start with Windows, the *Send to* menu. |
+| **Favourites** | Make, change and remove your own one-wedge combinations. |
+| **Trigger** | The key to hold (Shift, Ctrl or Alt), *only for real file drags*, staying out of full-screen games and videos, the keyboard shortcut (Ctrl+Shift+Space, Ctrl+Alt+Space or off), start with Windows, the *Send to* menu. |
 | **Saving** | Where results go (next to the original, a subfolder, or one folder), replace or add `(1)`, show in Explorer when done. |
 | **Watched folders** | Run an action on every new file in a folder, such as Screenshots → WEBP. Files already there are left alone. |
 | **Converters** | JPG/WEBP quality, compression strength, FFmpeg and Office/LibreOffice status. |
@@ -195,6 +203,8 @@ release is built from it. Click **More info → Run anyway**.
 - Check **Enabled** is ticked in the 🍊 menu, and that you're holding the right key (Settings → Trigger).
 - Dragging from an app running **as Administrator**? Windows blocks drops from elevated apps into
   normal ones. Drag from a normal Explorer window, or run Satsuma as Administrator too.
+- Is a **full-screen game or video** in front? Satsuma stays out of its way. To change that, switch off
+  **Settings → Trigger → Stay out of full-screen apps**.
 - Files **inside a .zip or an Outlook email** aren't real files yet. Extract or save them first.
 </details>
 

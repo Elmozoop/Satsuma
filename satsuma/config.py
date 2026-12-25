@@ -8,7 +8,7 @@ from pathlib import Path
 
 APP_NAME = "Satsuma"
 APP_ID = "satsuma.win"
-VERSION = "1.16.3"
+VERSION = "1.17.0"
 # The anonymous user counter (see telemetry.py and server/). Empty: Satsuma sends nothing.
 STATS_URL = "https://satsuma-stats.ryash0394.workers.dev"
 GITHUB_REPO = "Elmozoop/Satsuma"
@@ -91,6 +91,9 @@ DEFAULTS = {
     "actions_shown": [],       # hidden-by-default action ids the user switched on
     # ---- watched folders: [{"folder": path, "action": action id, "enabled": bool}]
     "watch_rules": [],
+    # ---- favourites: several actions saved as one wedge (favourites.py)
+    "favourites": [],
+    "quiet_fullscreen": True,  # stay out of the way while a full-screen game or video is in front
     "actions_order": {},       # file category -> ordered action ids
 }
 
@@ -157,7 +160,7 @@ class Settings:
         if not (len(accent) == 7 and accent.startswith("#")
                 and all(c in "0123456789abcdefABCDEF" for c in accent[1:])):
             self._data["accent"] = DEFAULTS["accent"]
-        for key in ("actions_hidden", "actions_shown", "watch_rules"):
+        for key in ("actions_hidden", "actions_shown", "watch_rules", "favourites"):
             if not isinstance(self._data.get(key), list):
                 self._data[key] = []
         if not isinstance(self._data.get("actions_order"), dict):

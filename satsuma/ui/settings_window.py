@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QDial
                                QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QVBoxLayout,
                                QWidget)
 
-from .. import watcher, winutil
+from .. import favourites, watcher, winutil
 from ..actions import actions_for, catalogue, is_shown
 from ..config import DATA_DIR, DEFAULTS, LOG_FILE, VERSION, settings
 from ..engine import documents
@@ -30,9 +30,10 @@ LOOK_KEYS = ["style", "theme", "accent", "menu_scale", "glass_opacity", "anim_sp
              "show_captions", "hub_info", "wedges_per_ring", "hub_switch_ms", "start_page", "type_colors",
              "explain_actions"]
 PROJECT_URL = "https://github.com/Elmozoop/Satsuma"
-PAGES = ["Appearance", "Ring actions", "Trigger", "Saving", "Watched folders", "Converters", "About"]
+PAGES = ["Appearance", "Ring actions", "Favourites", "Trigger", "Saving", "Watched folders", "Converters", "About"]
 WATCH_PAGE = PAGES.index("Watched folders")
-PAGE_ICONS = ["palette", "ring", "pointer", "save", "folder", "gear", "info"]
+FAVOURITES_PAGE = PAGES.index("Favourites")
+PAGE_ICONS = ["palette", "ring", "star", "pointer", "save", "folder", "gear", "info"]
 RESTYLE_KEYS = {"theme", "accent", "*"}
 
 
@@ -314,8 +315,8 @@ class SettingsWindow(QDialog):
             self._refresh_example()
 
     def _build_pages(self) -> None:
-        builders = [self._appearance_page, self._actions_page, self._trigger_page,
-                    self._saving_page, self._watch_page, self._converters_page, self._about_page]
+        builders = [self._appearance_page, self._actions_page, self._favourites_page,
+                    self._trigger_page, self._saving_page, self._watch_page, self._converters_page, self._about_page]
         for build in builders:
             self.stack.addWidget(build())
 
@@ -628,6 +629,9 @@ class SettingsWindow(QDialog):
         """Clicked a wedge in the preview: offer every conversion that could take its place."""
         from PySide6.QtWidgets import QMenu
 
+        if wedge.action.id.startswith("fav-"):
+            self.nav.setCurrentRow(FAVOURITES_PAGE)      # a favourite is changed on its own page
+            return
         category, _actions = self._current_actions()
         ids, checked = self._list_state()
         offered = [a for a in actions_for(self.actions_preview.view.paths, customise=False)
@@ -708,6 +712,47 @@ class SettingsWindow(QDialog):
         settings.set("actions_order", order)
         self._load_action_list()
 
+    # ================================================================== Favourites
+    def _favourites_page(self) -> QWidget:
+        scroll, layout = self._page(
+            "Favourites",
+            "Save steps you often do together as one wedge, like shrinking a photo, turning it into a JPG "
+            "and removing its location. Favourites come first on the Convert ring.")
+        card = self._section(layout, "Your favourites")
+        entries = favourites.saved()
+        kinds = dict(favourites.KINDS)
+        if not entries:
+            card.add("No favourites yet", "Make one below. It starts with an example you can change.")
+        for entry in entries:
+            controls = QWidget()
+            row = QHBoxLayout(controls)
+            row.setContentsMargins(0, 0, 0, 0)
+            edit = QPushButton("Edit")
+            edit.clicked.connect(lambda _c=False, e=entry: self._edit_favourite(e))
+            remove = QPushButton("Remove")
+            remove.clicked.connect(lambda _c=False, i=entry["id"]: self._remove_favourite(i))
+            row.addWidget(edit)
+            row.addWidget(remove)
+            card.add(entry["name"], f"{kinds[entry['category']]}: {favourites.describe(entry)}", controls)
+        add = QPushButton("New favourite…")
+        add.setObjectName("primary")
+        add.setEnabled(len(entries) < favourites.MAX_FAVOURITES)
+        add.clicked.connect(lambda: self._edit_favourite(None))
+        layout.addSpacing(8)
+        layout.addWidget(add, alignment=Qt.AlignLeft)
+        layout.addStretch(1)
+        return scroll
+
+    def _edit_favourite(self, entry: dict | None) -> None:
+        from .favourite_dialog import FavouriteDialog
+
+        if FavouriteDialog(self, entry).exec() == QDialog.Accepted:
+            self._refresh_page(FAVOURITES_PAGE, self._favourites_page)
+
+    def _remove_favourite(self, favourite_id: str) -> None:
+        favourites.remove(favourite_id)
+        self._refresh_page(FAVOURITES_PAGE, self._favourites_page)
+
     # ================================================================== Trigger
     def _trigger_page(self) -> QWidget:
         scroll, layout = self._page("Trigger", "How the ring opens: while you drag files, or with a shortcut.")
@@ -719,6 +764,10 @@ class SettingsWindow(QDialog):
         drag.add("Only for real file drags",
                  "Ignore text selections and window moves; the ring appears once files arrive",
                  _toggle("smart_detect"))
+
+        drag.add("Stay out of full-screen apps",
+                 "The ring and the shortcut do nothing while a game or video fills the screen",
+                 _toggle("quiet_fullscreen"))
 
         keys = self._section(layout, "Keyboard")
         keys.add("Shortcut for selected files",
@@ -1034,7 +1083,7 @@ class SettingsWindow(QDialog):
 
     def _reset_all(self) -> None:
         if confirm(self, "Reset all settings",
-                   "Put every Satsuma setting back to its default? Watched folders are removed too.",
+                   "Put every Satsuma setting back to its default? Watched folders and favourites are removed too.",
                    "Reset everything", danger=True):
             settings.reset(list(DEFAULTS))
             self._rebuild()

@@ -4,6 +4,8 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 from ..config import settings
@@ -17,8 +19,26 @@ def sanitise_stem(stem: str) -> str:
     return cleaned or "file"
 
 
+_local = threading.local()
+
+
+@contextmanager
+def output_folder(folder: Path):
+    """Within this block, results made on this thread go to `folder` instead of the user's choice.
+    Favourites use it for the steps in between."""
+    previous = getattr(_local, "folder", None)
+    _local.folder = Path(folder)
+    try:
+        yield
+    finally:
+        _local.folder = previous
+
+
 def output_dir_for(source: Path) -> Path:
     """Resolve the destination folder from settings, falling back to the source folder."""
+    override = getattr(_local, "folder", None)
+    if override is not None:
+        return override
     source = Path(source)
     mode = settings.get("output_mode")
     base = source.parent

@@ -11,6 +11,7 @@ State machine
 """
 from __future__ import annotations
 
+import logging
 import math
 
 from PySide6.QtCore import QObject, QPoint, QTimer, Signal
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import QApplication
 from . import winutil
 from .config import settings
 
+log = logging.getLogger(__name__)
 POLL_MS = 15        # while a button is down: smooth tracking of the drag
 IDLE_POLL_MS = 60   # while idle: a press is still caught long before a drag can arm
 
@@ -94,6 +96,11 @@ class DragDetector(QObject):
         if self.state == "pressed":
             distance = math.hypot(pos.x() - self.origin.x(), pos.y() - self.origin.y())
             if distance >= settings.get("drag_threshold") and winutil.key_down(settings.modifier_vk):
+                if settings.get("quiet_fullscreen") and winutil.fullscreen_app_in_front():
+                    # A game or video: leave this drag alone (asked once per drag, not every poll).
+                    log.info("full-screen app in front: ignoring this drag")
+                    self.state = "ignored"
+                    return
                 self.state = "armed"
                 self.armed.emit(pos)
             return

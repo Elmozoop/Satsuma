@@ -205,6 +205,13 @@ def _icon_path(name: str) -> QPainterPath:
         p.lineTo(6, 15)
         _arrow_head(p, P(6, 15), math.pi)
     # ---- Settings sidebar
+    elif name == "star":
+        for i in range(10):
+            r = 9.5 if i % 2 == 0 else 4.2
+            a = -math.pi / 2 + i * math.pi / 5
+            point = P(12 + r * math.cos(a), 12.6 + r * math.sin(a))
+            p.lineTo(point) if i else p.moveTo(point)
+        p.closeSubpath()
     elif name == "palette":
         p.moveTo(12, 3)
         p.cubicTo(6, 3, 3, 7.5, 3, 12)
@@ -294,7 +301,7 @@ _CACHE: dict[str, QPainterPath] = {}
 NAMES = ("compress", "resize", "rotate", "flip", "trim", "mute", "frame", "join", "merge",
          "split", "pages", "zip", "extract", "text", "image", "music", "doc", "close",
          "clean", "bw", "square", "lock", "unlock", "numbers", "speed", "boomerang",
-         "palette", "ring", "pointer", "save", "folder", "gear", "info", "tick", "volume", "rename")
+         "star", "palette", "ring", "pointer", "save", "folder", "gear", "info", "tick", "volume", "rename")
 
 
 def draw_icon(painter: QPainter, name: str, center: QPointF, size: float, color, width: float = 1.7) -> None:
