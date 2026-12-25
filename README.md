@@ -136,6 +136,11 @@ Often shrink a photo, turn it into a JPG and remove its location before sharing 
 Images and PDFs can have favourites of up to five steps. Only the finished file is saved
 (`photo.png` → `photo-WhatsApp.jpg`), and one Undo removes it.
 
+<p align="center">
+<img alt="A WhatsApp favourite on the ring" src="docs/favourite-ring.png" width="36%">
+<img alt="Making a favourite: resize, convert to JPG, clean" src="docs/favourite.png" width="58%">
+</p>
+
 ### What each kind of file needs
 
 | Files | Needs |

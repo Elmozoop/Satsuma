@@ -3,7 +3,8 @@
     .venv\\Scripts\\python.exe tools\\make_screenshots.py
 
 Everything is drawn by Satsuma's own code with throwaway settings, so the pictures always match
-the app. Writes demo.webp, menu.png, cards.png, prompt.png, settings.png, watch.png and tour.png.
+the app. Writes demo.webp, menu.png, cards.png, prompt.png, settings.png, watch.png, tour.png,
+favourite.png and favourite-ring.png.
 
 Glass surfaces show a blurred "wallpaper" made here, never whatever is on the real screen.
 """
@@ -25,15 +26,19 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 app = QApplication(sys.argv)
 
+from satsuma import favourites  # noqa: E402
+from satsuma.app import app_icon  # noqa: E402
 from satsuma.config import settings  # noqa: E402
 from satsuma.engine import images  # noqa: E402
 from satsuma.ui import prompts  # noqa: E402
 from satsuma.ui.radial import RadialView, Wedge  # noqa: E402
 from satsuma.ui.settings_window import WATCH_PAGE, SettingsWindow  # noqa: E402
 from satsuma.ui.glass import blur_image  # noqa: E402
+from satsuma.ui.favourite_dialog import FavouriteDialog  # noqa: E402
 from satsuma.ui.toast import Toasts  # noqa: E402
 from satsuma.ui.tutorial import Tutorial  # noqa: E402
 
+app.setWindowIcon(app_icon())
 DOCS = ROOT / "docs"
 WORK = Path(tempfile.mkdtemp(prefix="satsuma-shot-files-"))
 FPS = 30           # an animated WebP keeps every frame's timing and full colour: smooth playback
@@ -98,31 +103,61 @@ def backdrop(painter: QPainter, width: int, height: int, dark: bool = True) -> N
     painter.drawImage(QRectF(0, 0, width, height), wallpaper(width, height, dark))
 
 
-def staged(widget, path: Path, wait: int = 900, page=None) -> None:
-    """Screenshot a real window on screen, in front of a made-up wallpaper (so Glass blurs that,
-    never the real desktop)."""
-    from PySide6.QtGui import QGuiApplication
-    from PySide6.QtWidgets import QLabel
+TITLE_BAR = 31
 
-    area = QGuiApplication.primaryScreen().availableGeometry()
-    stage = QLabel()
-    stage.setWindowFlags(Qt.FramelessWindowHint | Qt.Tool | Qt.WindowStaysOnTopHint)
-    stage.setGeometry(area)
-    stage.setPixmap(QPixmap.fromImage(wallpaper(area.width(), area.height(), settings.get("theme") != "light")))
-    stage.show()
-    widget.setWindowFlags(widget.windowFlags() | Qt.WindowStaysOnTopHint)
-    widget.move(area.left() + 60, area.top() + 40)
+
+def staged(widget, path: Path, wait: int = 900, page=None) -> None:
+    """A window as it looks on a desktop with a made-up wallpaper: the window draws itself (off
+    screen), and the frosted glass and title bar Windows would add are drawn here. Windows only
+    frosts the window in use, so a real screenshot depends on what else is going on."""
+    from PySide6.QtGui import QGuiApplication
+
+    from satsuma.ui.theme import ui_font
+
+    widget.setAttribute(Qt.WA_ShowWithoutActivating, True)
+    widget.move(-4000, 0)
     widget.show()
-    widget.raise_()
     if page is not None:
         page(widget)
     spin(wait)
-    frame = widget.frameGeometry()
-    QGuiApplication.primaryScreen().grabWindow(0, frame.x(), frame.y(), frame.width(), frame.height()).save(str(path))
+    content = widget.grab()
+    ratio = content.devicePixelRatio()
+    size = widget.rect()                    # not width(): the Resize prompt has a box by that name
+    width, height = size.width(), size.height() + TITLE_BAR
+    area = QGuiApplication.primaryScreen().availableGeometry()
+    glass = blur_image(wallpaper(area.width(), area.height()).copy(60, 40, width, height), 24)
+    picture = QImage(round(width * ratio), round(height * ratio), QImage.Format_ARGB32_Premultiplied)
+    picture.setDevicePixelRatio(ratio)
+    picture.fill(Qt.transparent)
+    painter = QPainter(picture)
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setRenderHint(QPainter.SmoothPixmapTransform)
+    frame = QPainterPath()
+    frame.addRoundedRect(QRectF(0.5, 0.5, width - 1, height - 1), 8, 8)
+    painter.setClipPath(frame)
+    painter.drawPixmap(QRectF(0, 0, width, height), glass, QRectF(glass.rect()))
+    painter.fillRect(QRectF(0, 0, width, height), QColor(30, 31, 38, 90))              # acrylic's own tint
+    painter.fillRect(QRectF(0, 0, width, TITLE_BAR), QColor(18, 19, 24, 97))
+    painter.drawPixmap(QPointF(0, TITLE_BAR), content)
+    app_icon().paint(painter, 9, 8, 16, 16)
+    painter.setPen(QColor(244, 244, 246))
+    painter.setFont(ui_font(9))
+    painter.drawText(QRectF(32, 0, width - 180, TITLE_BAR), Qt.AlignVCenter | Qt.AlignLeft, widget.windowTitle())
+    painter.setPen(QPen(QColor(244, 244, 246), 1))
+    x, y = width - 23, TITLE_BAR / 2
+    painter.drawLine(QPointF(x - 5, y - 5), QPointF(x + 5, y + 5))
+    painter.drawLine(QPointF(x - 5, y + 5), QPointF(x + 5, y - 5))
+    if widget.windowFlags() & Qt.WindowMaximizeButtonHint:
+        painter.setBrush(Qt.NoBrush)
+        painter.drawRoundedRect(QRectF(x - 51, y - 5, 10, 10), 1.5, 1.5)
+        painter.drawLine(QPointF(x - 97, y), QPointF(x - 87, y))
+    painter.setPen(QPen(QColor(255, 255, 255, 40), 1))
+    painter.setBrush(Qt.NoBrush)
+    painter.drawPath(frame)
+    painter.end()
+    picture.save(str(path))
     widget.close()
     widget.deleteLater()
-    stage.close()
-    stage.deleteLater()
     spin(150)
 
 
@@ -289,6 +324,26 @@ def menu_png(photo: Path) -> None:
     settings.set("theme", "dark")
 
 
+def favourite_ring_png(photo: Path) -> None:
+    """The ring with a favourite on it, lit."""
+    view = RadialView()
+    view.set_paths([photo], animate=False)
+    view.open(animate=False)
+    view.opening.snap(1.0)
+    side = view.side
+    view.backdrop = blur_image(wallpaper(side, side))
+    view.set_hover(view.page_wedges()[0])
+    image = QImage(side, side, QImage.Format_ARGB32_Premultiplied)
+    painter = QPainter(image)
+    for _ in range(40):
+        view.tick(1 / 60)
+        view.paint(painter, QPointF(side / 2, side / 2))          # also loads the centre preview
+    backdrop(painter, side, side)
+    view.paint(painter, QPointF(side / 2, side / 2))
+    painter.end()
+    image.save(str(DOCS / "favourite-ring.png"))
+
+
 def cards_png(photo: Path) -> None:
     toasts = Toasts()
     out = images.compress(photo)
@@ -312,16 +367,6 @@ def cards_png(photo: Path) -> None:
     toasts.hide()
 
 
-def window_png(widget, path: Path, wait: int = 900) -> None:
-    widget.move(-4000, 0)
-    widget.show()
-    spin(wait)
-    widget.grab().save(str(path))
-    widget.close()
-    widget.deleteLater()
-    spin(100)
-
-
 def main() -> None:
     settings.set("theme", "dark")
     photo = sample_photo()
@@ -331,11 +376,20 @@ def main() -> None:
     staged(prompts.ResizePrompt([photo]), DOCS / "prompt.png", 500)
     staged(SettingsWindow(), DOCS / "settings.png", 1500)
     settings.set("watch_rules", [
-        {"folder": str(Path.home() / "Pictures" / "Screenshots"), "action": "img-webp", "enabled": True},
-        {"folder": str(Path.home() / "Documents" / "Scans"), "action": "pdf-compress", "enabled": True}])
-    staged(SettingsWindow(), DOCS / "watch.png", 700, page=lambda w: w.nav.setCurrentRow(WATCH_PAGE))
+        {"folder": r"C:\Users\You\Pictures\Screenshots", "action": "img-webp", "enabled": True},
+        {"folder": r"C:\Users\You\Documents\Scans", "action": "pdf-compress", "enabled": True}])
+    is_dir = Path.is_dir                      # made-up folders, shown as if they exist
+    Path.is_dir = lambda self, *a, **k: "You" in self.parts or is_dir(self, *a, **k)
+    window = SettingsWindow()
+    Path.is_dir = is_dir
+    staged(window, DOCS / "watch.png", 700, page=lambda w: w.nav.setCurrentRow(WATCH_PAGE))
     staged(Tutorial(), DOCS / "tour.png", 1500, page=lambda t: t.go(2))
-    for name in ("demo.webp", "menu.png", "cards.png", "prompt.png", "settings.png", "watch.png", "tour.png"):
+    made = favourites.save({"name": "WhatsApp", "category": "image", "steps": [      # last: it joins the ring
+        {"action": "img-resize", "params": {"fit": 1920}}, {"action": "img-jpg"}, {"action": "img-clean"}]})
+    staged(FavouriteDialog(entry=made), DOCS / "favourite.png", 500)
+    favourite_ring_png(photo)
+    for name in ("demo.webp", "menu.png", "cards.png", "prompt.png", "settings.png", "watch.png", "tour.png",
+                 "favourite.png", "favourite-ring.png"):
         print(f"{name:<13} {(DOCS / name).stat().st_size / 1024:7.0f} KB")
 
 
